@@ -782,7 +782,7 @@ class Session:
                 except queue.Empty:
                     cmd = None
 
-                if cmd is not None:
+                while cmd is not None and not self.stop.is_set():
                     try:
                         self._handle(cmd)
                     except Exception:
@@ -797,6 +797,10 @@ class Session:
                                 + traceback.format_exc(limit=2),
                             }
                         )
+                    try:
+                        cmd = self.commands.get_nowait()
+                    except queue.Empty:
+                        cmd = None
 
                 tns = self.tns
                 if tns is None:
@@ -1141,8 +1145,10 @@ class Session:
                     "lock": True,
                 }
             )
+            self._emit_screen()
             return
-        self._emit_screen()
+        if kind == "aid" or self.commands.empty():
+            self._emit_screen()
 
     def _click(self, cmd: dict) -> None:
         tns = self.tns
